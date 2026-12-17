@@ -213,13 +213,25 @@ int main(void)
   //usart2_print("Machine On\r\n");
 
   if(i2c1_read(IMU_ADDRESS,whoami) == 0x70){
-  		  GPIOB->BSRR = GPIO_BSRR_BS2;
+  		  //GPIOB->BSRR = GPIO_BSRR_BS2;
   		  //usart2_print("Sensor Detected.....\r\n");
   		  MPU_Init();
   	  }else{
-  		  GPIOB->BSRR = GPIO_BSRR_BR2;
+  		  //GPIOB->BSRR = GPIO_BSRR_BR2;
   		  //usart2_print("Sensor Failed.....\r\n");
   	  }
+
+  TIM6->PSC = 15999;
+  TIM6->ARR = 999;
+  TIM6->CNT = 0;
+
+  TIM6->EGR |= TIM_EGR_UG;
+  TIM6->SR &= ~TIM_SR_UIF;
+
+  TIM6->DIER |= TIM_DIER_UIE;
+
+  //timer6 starts here
+  TIM6->CR1 |= TIM_CR1_CEN;
 
 
   char msg[32];
