@@ -205,6 +205,12 @@ void TIM6_DAC_IRQHandler(void)
 {
   /* USER CODE BEGIN TIM6_DAC_IRQn 0 */
 
+	if(TIM6->SR & TIM_SR_UIF){
+		TIM6->SR &= ~TIM_SR_UIF;
+
+	    GPIOB->ODR ^= GPIO_ODR_OD2;
+
+	}
   /* USER CODE END TIM6_DAC_IRQn 0 */
   /* USER CODE BEGIN TIM6_DAC_IRQn 1 */
 

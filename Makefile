@@ -48,7 +48,10 @@ Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_tim.c \
 Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_usart.c \
 Core/Src/system_stm32f4xx.c \
 Core/Src/sysmem.c \
-Core/Src/syscalls.c  
+Core/Src/syscalls.c  \
+Core/Src/i2c1.c \
+Core/Src/usart2.c \
+Core/Src/tim6.c 
 
 # ASM sources
 ASM_SOURCES =  \
@@ -194,6 +197,8 @@ $(BUILD_DIR):
 clean:
 	-rm -fR $(BUILD_DIR)
   
+flash:
+	st-flash write build/learning.bin 0x8000000
 #######################################
 # dependencies
 #######################################
