@@ -1,0 +1,18 @@
+# Build output
+Debug/
+Release/
+Build/
+
+# IDE temporary files
+.settings/
+
+# Object and binary files
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+
+# Backup files
+*.bak
