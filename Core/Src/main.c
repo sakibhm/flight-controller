@@ -256,28 +256,12 @@ int main(void)
   //temp end
 
 
-
-
-  //i2c1_write(IMU_ADDRESS, PWR_MGMT_1, 1);
-
-//  i2c1_write(IMU_ADDRESS, 0x6B, (0U << 6));   // Try setting SLEEP bit (0x40)
-//  uint8_t check = (uint8_t)i2c1_read(IMU_ADDRESS, 0x6B);
-
-//  char msg[32];
-//  char log[32];
-
-  //char IMU_readings_raw[128];
   char IMU_readings_combined[256];
 
   char IMU_acc_readings[256];
   char IMU_gyro_readings[256];
 
-//  snprintf(msg, sizeof(msg), "PWR_MGMT_1 = 0x%02X\r\n", check);
-//  	  //usart2_print(msg);
-//
-//  	  uint8_t az_high = (uint8_t)i2c1_read(IMU_ADDRESS, test_value);
-//  	  snprintf(log, sizeof(log), "ACCEL_Z_H = (%d)\r\n", az_high);
-//  	  usart2_print(log);
+
   	  usart2_print("\n");
   	  usart2_print("\n");
   	  usart2_print("\n");
@@ -321,76 +305,6 @@ int main(void)
   	bias_of_gyr_y = (float)sum_of_gyr_y/500.0f;
   	bias_of_gyr_z = (float)sum_of_gyr_z/500.0f;
 
-//  	for(int i=0; i<100; i++){
-//
-//  	  			  i2c1_read_IMU_sensor(IMU_ADDRESS, MPU_BLOCK);
-//
-//  	  			  imu.acc_x = (int16_t) (((uint16_t)ACCEL_XOUT_H << 8) | ACCEL_XOUT_L);
-//  	  			  imu.acc_y = (int16_t) (((uint16_t)ACCEL_YOUT_H << 8) | ACCEL_YOUT_L);
-//  	  			  imu.acc_z = (int16_t) (((uint16_t)ACCEL_ZOUT_H << 8) | ACCEL_ZOUT_L);
-//
-//  	  			  imu.gyr_x = (int16_t) (((uint16_t)GYRO_XOUT_H << 8) | GYRO_XOUT_L);
-//  	  			  imu.gyr_y = (int16_t) (((uint16_t)GYRO_YOUT_H << 8) | GYRO_YOUT_L);
-//  	  			  imu.gyr_z = (int16_t) (((uint16_t)GYRO_ZOUT_H << 8) | GYRO_ZOUT_L);
-//
-//
-//
-//  	  			  //bias_correctness process
-//  	  			  imu.acc_x = imu.acc_x - bias_of_acc_x;
-//  	  			  imu.acc_y = imu.acc_y - bias_of_acc_y;
-//  	  			  imu.acc_z = imu.acc_z - bias_of_acc_z;
-//
-//
-//  	  			  imu.gyr_x = imu.gyr_x - bias_of_gyr_x;
-//  	  			  imu.gyr_y = imu.gyr_y - bias_of_gyr_y;
-//  	  			  imu.gyr_z = imu.gyr_z - bias_of_gyr_z;
-//  	  			  //end
-//
-//
-//  	  			  //processed data
-//  	  			  imu_acc.accG_x = (float)imu.acc_x/8192.0f;
-//  	  			  imu_acc.accG_y = (float)imu.acc_y/8192.0f;
-//  	  			  imu_acc.accG_z = (float)imu.acc_z/8192.0f;
-//
-//
-//  	  			  imu_gyr.gyrV_x = (float)imu.gyr_x/65.5f;
-//  	  			  imu_gyr.gyrV_y = (float)imu.gyr_y/65.5f;
-//  	  			  imu_gyr.gyrV_z = (float)imu.gyr_z/65.5f;
-//  	  			  //end
-//
-//
-//
-//
-//
-//
-//  	  			  	  	//gyro bias calculation end
-//
-////  	  			  	  for(int i=0; i<3; i++){
-////  	  			  	  		  snprintf(IMU_readings_combined, sizeof(IMU_readings_combined), "%-8s = %6d\x1b[K\r\n", IMU_combined[i], ptr_imu[i] );
-////  	  			  	  		  usart2_print(IMU_readings_combined);
-////  	  			  	  	  }
-//
-//
-//  	  			usart2_print("\x1b[H");
-//  	  			for(int i=0; i<3; i++){
-//  	  			  	  			    snprintf(IMU_acc_readings, sizeof(IMU_acc_readings), "%-8s = %7.3f g\r\n", IMU_acc_accG[i], ptr_accG[i] );
-//  	  			  	  			    usart2_print(IMU_acc_readings);
-//
-//
-//  	  			  	  			    }
-//
-//  	  			for(int i=0; i<3; i++){
-//  	  			    	  			snprintf(IMU_gyro_readings, sizeof(IMU_gyro_readings), "%-8s = %7.2f deg/s\r\n", IMU_gyr_angV[i], ptr_angV[i] );
-//  	  			    	  			usart2_print(IMU_gyro_readings);
-//  	  			    	  			 }
-//
-//
-//
-//
-//
-//
-//  	  			LL_mDelay(50);
-//  	  		  }
 
   while (1)
   {
