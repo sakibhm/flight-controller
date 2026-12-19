@@ -24,6 +24,8 @@
 #include <stdio.h>
 #include "i2c1.h"
 #include "usart2.h"
+#include "tim6.h"
+#include <math.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -39,26 +41,6 @@ typedef struct __attribute__((packed)){
 }IMUdata_t;
 
 
-
-
-typedef struct __attribute__((packed)){
-
-	float accG_x;
-	float accG_y;
-	float accG_z;
-
-
-}Acceleration_acc_t;
-
-
-typedef struct __attribute__((packed)){
-
-	float gyrV_x ;
-	float gyrV_y ;
-	float gyrV_z ;
-
-}Angular_velocity_gyr_t;
-
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -68,42 +50,18 @@ typedef struct __attribute__((packed)){
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
+#define DT 0.001f
+#define ALPHA 0.98f
+#define RAD2DEG 57.29578f
 
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-uint8_t IMU_Buffer[14];
 
-const char *IMU_combined[6] ={
-		"acc_x",
-		"acc_y",
-		"acc_z",
-
-		"gyr_x",
-		"gyr_y",
-		"gyr_z",
-};
-
-
-
-const char *IMU_acc_accG[3] = {
-
-
-		"accG_x",
-		"accG_y",
-		"accG_z",
-
-
-};
-const char *IMU_gyr_angV[3] ={
-
-		"gyrV_X",
-		"gyrV_y",
-		"gyrV_z",
-
-};
+volatile float roll = 0.0f;
+volatile float pitch = 0.0f;
 
 
 // sums of MPU readings
@@ -127,10 +85,17 @@ float bias_of_gyr_y = 0;
 float bias_of_gyr_z = 0;
 //end
 
+//imu processed data
+float ax = 0.0f;
+float ay = 0.0f;
+float az = 0.0f;
 
-float angV_x = 0;
-float angV_y = 0;
-float angV_z = 0;
+float gx = 0.0f;
+float gy = 0.0f;
+float gz = 0.0f;
+//end
+
+volatile uint8_t tick_1ms = 0;
 
 /* USER CODE END PV */
 
@@ -161,16 +126,6 @@ int main(void)
 
 	//located in main.c
 	IMUdata_t imu;
-
-	Acceleration_acc_t imu_acc;
-	Angular_velocity_gyr_t  imu_gyr;
-
-
-
-	int16_t *ptr_imu = (int16_t *)&imu;
-
-	float *ptr_angV = (float *)&imu_gyr;
-	float *ptr_accG = (float *)&imu_acc;
 
   /* USER CODE END 1 */
 
@@ -209,66 +164,21 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
-  I2C1->CR1 |= (1U << 0); // Set PE (Peripheral Enable)
-  //usart2_print("Machine On\r\n");
+  // Set PE (Peripheral Enable)
+  I2C1->CR1 |= I2C_CR1_PE;
+
 
   if(i2c1_read(IMU_ADDRESS,whoami) == 0x70){
   		  GPIOB->BSRR = GPIO_BSRR_BS2;
-  		  //usart2_print("Sensor Detected.....\r\n");
   		  MPU_Init();
   	  }else{
   		  GPIOB->BSRR = GPIO_BSRR_BR2;
-  		  //usart2_print("Sensor Failed.....\r\n");
+
   	  }
 
 
-  char msg[32];
-  //temp start
-  uint8_t reg_check;
 
-  reg_check = i2c1_read(IMU_ADDRESS, 0x6B);
-  snprintf(msg, sizeof(msg), "PWR_MGMT_1  = 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-
-  reg_check = i2c1_read(IMU_ADDRESS, 0x6C);
-  snprintf(msg, sizeof(msg), "PWR_MGMT_2  = 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-
-  reg_check = i2c1_read(IMU_ADDRESS, 0x19);
-  snprintf(msg, sizeof(msg), "SMPLRT_DIV  = 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-
-  reg_check = i2c1_read(IMU_ADDRESS, 0x1A);
-  snprintf(msg, sizeof(msg), "CONFIG      = 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-
-  reg_check = i2c1_read(IMU_ADDRESS, 0x1B);
-  snprintf(msg, sizeof(msg), "GYRO_CONFIG = 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-
-  reg_check = i2c1_read(IMU_ADDRESS, 0x1C);
-  snprintf(msg, sizeof(msg), "ACCEL_CONFIG= 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-
-  reg_check = i2c1_read(IMU_ADDRESS, 0x1D);
-  snprintf(msg, sizeof(msg), "ACCEL_CONFIG2= 0x%02X\r\n", reg_check);
-  usart2_print(msg);
-  //temp end
-
-
-  char IMU_readings_combined[256];
-
-  char IMU_acc_readings[256];
-  char IMU_gyro_readings[256];
-
-
-  	  usart2_print("\n");
-  	  usart2_print("\n");
-  	  usart2_print("\n");
-
-  	//usart2_print("\x1b[2J\x1b[H");
-
-  	for(int i=0; i<500; i++){
+  	for(int i=0; i<1000; i++){
 
   			  i2c1_read_IMU_sensor(IMU_ADDRESS, MPU_BLOCK);
 
@@ -292,76 +202,78 @@ int main(void)
   			  sum_of_gyr_z += imu.gyr_z;
 
 
-  			  	  LL_mDelay(50);
+  			  	  LL_mDelay(1);
   		  }
 
+  	//bias calculation
+  	bias_of_acc_x = (float)sum_of_acc_x/1000.0f;
+  	bias_of_acc_y = (float)sum_of_acc_y/1000.0f;
+  	bias_of_acc_z = ((float)sum_of_acc_z/1000.0f) - 8192.0f;
 
-  	bias_of_acc_x = (float)sum_of_acc_x/500.0f;
-  	bias_of_acc_y = (float)sum_of_acc_y/500.0f;
-  	bias_of_acc_z = ((float)sum_of_acc_z/500.0f) - 8192.0f;
 
+  	bias_of_gyr_x = (float)sum_of_gyr_x/1000.0f;
+  	bias_of_gyr_y = (float)sum_of_gyr_y/1000.0f;
+  	bias_of_gyr_z = (float)sum_of_gyr_z/1000.0f;
+  	//end
 
-  	bias_of_gyr_x = (float)sum_of_gyr_x/500.0f;
-  	bias_of_gyr_y = (float)sum_of_gyr_y/500.0f;
-  	bias_of_gyr_z = (float)sum_of_gyr_z/500.0f;
+  	//starting value of roll & pitch
+  	i2c1_read_IMU_sensor(IMU_ADDRESS, MPU_BLOCK);
 
+  	imu.acc_x = (int16_t) (((uint16_t)ACCEL_XOUT_H << 8) | ACCEL_XOUT_L);
+  	imu.acc_y = (int16_t) (((uint16_t)ACCEL_YOUT_H << 8) | ACCEL_YOUT_L);
+  	imu.acc_z = (int16_t) (((uint16_t)ACCEL_ZOUT_H << 8) | ACCEL_ZOUT_L);
+  	imu.gyr_x = (int16_t) (((uint16_t)GYRO_XOUT_H << 8) | GYRO_XOUT_L);
+  	imu.gyr_y = (int16_t) (((uint16_t)GYRO_YOUT_H << 8) | GYRO_YOUT_L);
+  	imu.gyr_z = (int16_t) (((uint16_t)GYRO_ZOUT_H << 8) | GYRO_ZOUT_L);
+
+  	ax = ((float)imu.acc_x - bias_of_acc_x)/8192.0f;
+  	ay = ((float)imu.acc_y - bias_of_acc_y)/8192.0f;
+  	az = ((float)imu.acc_z - bias_of_acc_z)/8192.0f;
+
+  	gx = ((float)imu.gyr_x - bias_of_gyr_x)/65.5f;
+  	gy = ((float)imu.gyr_y - bias_of_gyr_y)/65.5f;
+	gz = ((float)imu.gyr_z - bias_of_gyr_z)/65.5f;
+
+  	roll = atan2f(ay, az) * RAD2DEG;
+  	pitch = atan2f(-ax, sqrtf(ay * ay + az * az)) * RAD2DEG;
+  	//end
+
+  	TIM6_start();
 
   while (1)
   {
 
-	  i2c1_read_IMU_sensor(IMU_ADDRESS, MPU_BLOCK);
+	  if(tick_1ms == 1){
 
-	    	  			  imu.acc_x = (int16_t) (((uint16_t)ACCEL_XOUT_H << 8) | ACCEL_XOUT_L);
-	    	  			  imu.acc_y = (int16_t) (((uint16_t)ACCEL_YOUT_H << 8) | ACCEL_YOUT_L);
-	    	  			  imu.acc_z = (int16_t) (((uint16_t)ACCEL_ZOUT_H << 8) | ACCEL_ZOUT_L);
+		  tick_1ms = 0;
+		  GPIOB->BSRR = GPIO_BSRR_BR1;
 
-	    	  			  imu.gyr_x = (int16_t) (((uint16_t)GYRO_XOUT_H << 8) | GYRO_XOUT_L);
-	    	  			  imu.gyr_y = (int16_t) (((uint16_t)GYRO_YOUT_H << 8) | GYRO_YOUT_L);
-	    	  			  imu.gyr_z = (int16_t) (((uint16_t)GYRO_ZOUT_H << 8) | GYRO_ZOUT_L);
+		  	  i2c1_read_IMU_sensor(IMU_ADDRESS, MPU_BLOCK);
 
+		  	  imu.acc_x = (int16_t) (((uint16_t)ACCEL_XOUT_H << 8) | ACCEL_XOUT_L);
+		  	  imu.acc_y = (int16_t) (((uint16_t)ACCEL_YOUT_H << 8) | ACCEL_YOUT_L);
+		  	  imu.acc_z = (int16_t) (((uint16_t)ACCEL_ZOUT_H << 8) | ACCEL_ZOUT_L);
 
+		  	  imu.gyr_x = (int16_t) (((uint16_t)GYRO_XOUT_H << 8) | GYRO_XOUT_L);
+		  	  imu.gyr_y = (int16_t) (((uint16_t)GYRO_YOUT_H << 8) | GYRO_YOUT_L);
+		  	  imu.gyr_z = (int16_t) (((uint16_t)GYRO_ZOUT_H << 8) | GYRO_ZOUT_L);
 
-	    	  			  //bias_correctness process
-	    	  			  imu.acc_x = imu.acc_x - bias_of_acc_x;
-	    	  			  imu.acc_y = imu.acc_y - bias_of_acc_y;
-	    	  			  imu.acc_z = imu.acc_z - bias_of_acc_z;
+		  	  ax = ((float)imu.acc_x - bias_of_acc_x)/8192.0f;
+		  	  ay = ((float)imu.acc_y - bias_of_acc_y)/8192.0f;
+		  	  az = ((float)imu.acc_z - bias_of_acc_z)/8192.0f;
 
+		  	  gx = ((float)imu.gyr_x - bias_of_gyr_x)/65.5f;
+		  	  gy = ((float)imu.gyr_y - bias_of_gyr_y)/65.5f;
+		  	  gz = ((float)imu.gyr_z - bias_of_gyr_z)/65.5f;
 
-	    	  			  imu.gyr_x = imu.gyr_x - bias_of_gyr_x;
-	    	  			  imu.gyr_y = imu.gyr_y - bias_of_gyr_y;
-	    	  			  imu.gyr_z = imu.gyr_z - bias_of_gyr_z;
-	    	  			  //end
+		  	float roll_acc  = atan2f(ay, az) * RAD2DEG;
+		  	float pitch_acc = atan2f(-ax, sqrtf(ay * ay + az * az)) * RAD2DEG;
 
+		  	roll  = ALPHA * (roll  + gx * DT) + (1.0f - ALPHA) * roll_acc;
+		  	pitch = ALPHA * (pitch + gy * DT) + (1.0f - ALPHA) * pitch_acc;
 
-	    	  			  //processed data
-	    	  			  imu_acc.accG_x = (float)imu.acc_x/8192.0f;
-	    	  			  imu_acc.accG_y = (float)imu.acc_y/8192.0f;
-	    	  			  imu_acc.accG_z = (float)imu.acc_z/8192.0f;
+	  }
 
-
-	    	  			  imu_gyr.gyrV_x = (float)imu.gyr_x/65.5f;
-	    	  			  imu_gyr.gyrV_y = (float)imu.gyr_y/65.5f;
-	    	  			  imu_gyr.gyrV_z = (float)imu.gyr_z/65.5f;
-	    	  			  //end
-
-
-	    	  			usart2_print("\x1b[H");
-	    	  			usart2_print("\x1b[2J\x1b[H");
-
-	    	  			for(int i=0; i<3; i++){
-	    	  			  	  			  	  snprintf(IMU_acc_readings, sizeof(IMU_acc_readings), "%-8s = %7.3f g\r\n", IMU_acc_accG[i], ptr_accG[i] );
-	    	  			  	  			  	  usart2_print(IMU_acc_readings);
-
-
-	    	  			  	  			  	  			    }
-
-	    	  			for(int i=0; i<3; i++){
-	    	  			  	  			    snprintf(IMU_gyro_readings, sizeof(IMU_gyro_readings), "%-8s = %7.2f deg/s\r\n", IMU_gyr_angV[i], ptr_angV[i] );
-	    	  			  	  			    usart2_print(IMU_gyro_readings);
-	    	  			  	  			    	  			 }
-
-
-	    	  			  	  			LL_mDelay(50);
 
 
     /* USER CODE END WHILE */
@@ -449,7 +361,7 @@ static void MX_I2C1_Init(void)
   LL_I2C_DisableGeneralCall(I2C1);
   LL_I2C_EnableClockStretching(I2C1);
   I2C_InitStruct.PeripheralMode = LL_I2C_MODE_I2C;
-  I2C_InitStruct.ClockSpeed = 100000;
+  I2C_InitStruct.ClockSpeed = 400000;
   I2C_InitStruct.DutyCycle = LL_I2C_DUTYCYCLE_2;
   I2C_InitStruct.OwnAddress1 = 0;
   I2C_InitStruct.TypeAcknowledge = LL_I2C_ACK;
@@ -567,10 +479,10 @@ static void MX_GPIO_Init(void)
   LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOB);
 
   /**/
-  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_2);
+  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_1|LL_GPIO_PIN_2);
 
   /**/
-  GPIO_InitStruct.Pin = LL_GPIO_PIN_2;
+  GPIO_InitStruct.Pin = LL_GPIO_PIN_1|LL_GPIO_PIN_2;
   GPIO_InitStruct.Mode = LL_GPIO_MODE_OUTPUT;
   GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_LOW;
   GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;

@@ -9,5 +9,6 @@
 #define INC_TIM6_H_
 
 
+void TIM6_start();
 
 #endif /* INC_TIM6_H_ */

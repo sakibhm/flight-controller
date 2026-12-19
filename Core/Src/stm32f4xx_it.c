@@ -57,6 +57,7 @@
 /* External variables --------------------------------------------------------*/
 
 /* USER CODE BEGIN EV */
+extern volatile uint8_t tick_1ms ;
 
 /* USER CODE END EV */
 
@@ -208,7 +209,8 @@ void TIM6_DAC_IRQHandler(void)
 	if(TIM6->SR & TIM_SR_UIF){
 		TIM6->SR &= ~TIM_SR_UIF;
 
-	    GPIOB->ODR ^= GPIO_ODR_OD2;
+	    tick_1ms = 1;
+		GPIOB->BSRR = GPIO_BSRR_BS1;
 
 	}
   /* USER CODE END TIM6_DAC_IRQn 0 */

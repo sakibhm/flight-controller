@@ -74,6 +74,7 @@ void i2c1_write(uint8_t DEVICE_ADDRESS, uint8_t REGISTER_ADDRESS, uint8_t value)
 }
 
 
+uint8_t IMU_Buffer[14];
 int i2c1_read_IMU_sensor(uint8_t DEVICE_ADDRESS, uint8_t REGISTER_ADDRESS){
 
 
